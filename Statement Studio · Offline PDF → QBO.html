@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<!-- saved from url=(0078)https://qbo-extraction-tool.preview.emergentagent.com/bank_to_qbo_offline.html -->
+<html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+
+<title>Statement Studio · Offline PDF → QBO</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- pdf.js + JSZip from CDN (cached after first load → works offline thereafter) -->
+<script src="./Statement Studio · Offline PDF → QBO_files/pdf.min.mjs" type="module"></script>
+<script src="./Statement Studio · Offline PDF → QBO_files/jszip.min.js.download"></script>
+<style>
+  :root { color-scheme: light; --bg:#f4f5f1; --ink:#1a1d1a; --muted:#616b64; --line:#e5e7e2; --accent:#2f3e33; --warn:#8a2f25; --ok:#1e6f3e; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--ink); padding: 32px 24px; }
+  .wrap { max-width: 1280px; margin: 0 auto; }
+  h1 { font-size: 32px; font-weight: 600; letter-spacing: -0.6px; margin-bottom: 6px; }
+  .sub { font-size: 14px; color: var(--muted); margin-bottom: 28px; }
+  .panel { background: #fff; border: 1px solid var(--line); padding: 22px; margin-bottom: 18px; }
+  .drop { display: block; border: 2px dashed #cdd5cd; padding: 56px 24px; text-align: center; background: #fafbf8; cursor: pointer; transition: all .15s; }
+  .drop.over { border-color: var(--accent); background: #eef2ec; }
+  .drop h2 { font-size: 18px; font-weight: 500; margin-bottom: 8px; }
+  .drop p { font-size: 13px; color: var(--muted); }
+  .drop input { display:none; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 18px; overflow-x: auto; }
+  .tab { padding: 10px 18px; cursor: pointer; font-size: 13px; border: 1px solid transparent; border-bottom: none; background: transparent; font-family: inherit; color: var(--muted); white-space: nowrap; }
+  .tab.active { background: #fff; color: var(--ink); border-color: var(--line); font-weight: 500; }
+  .tab .err { color: var(--warn); }
+  .tab .ok { color: var(--ok); }
+  .row { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; flex: 1 1 180px; }
+  label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 6px; }
+  input, select { padding: 8px 10px; border: 1px solid #d8dad4; background: #fff; font-size: 13px; font-family: ui-monospace, SF Mono, Menlo, monospace; }
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
+  table { width: 100%; border-collapse: collapse; background: #fff; }
+  th, td { padding: 10px 12px; border-bottom: 1px solid #eef0eb; text-align: left; font-size: 13px; font-family: ui-monospace, monospace; }
+  th { background: #f9f9f7; font-weight: 600; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; }
+  td input, td select { width: 100%; border: 1px solid transparent; padding: 6px 8px; background: transparent; }
+  td input:focus, td select:focus { background: #fff; border-color: var(--accent); }
+  td.amount input { text-align: right; }
+  .btn { padding: 10px 16px; font-size: 13px; font-weight: 500; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; font-family: inherit; transition: opacity .15s; }
+  .btn:hover { opacity: .9; }
+  .btn.ghost { background: transparent; color: var(--accent); }
+  .btn.small { padding: 6px 12px; font-size: 12px; }
+  .stat { display: flex; gap: 28px; padding: 14px 0; flex-wrap: wrap; }
+  .stat > div { display: flex; flex-direction: column; }
+  .stat span:first-child { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+  .stat span:last-child { font-size: 18px; font-family: ui-monospace, monospace; font-weight: 600; margin-top: 2px; }
+  .credit { color: var(--ok); }
+  .debit  { color: var(--warn); }
+  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin: 14px 0 22px; align-items: center; }
+  .tag { display: inline-block; font-size: 11px; padding: 3px 8px; border: 1px solid var(--line); background: #f9f9f7; color: var(--muted); font-family: ui-monospace, monospace; }
+  .delete-x { background: none; border: none; color: var(--warn); cursor: pointer; font-size: 18px; padding: 4px 8px; line-height: 1; }
+  .delete-x:hover { background: #fbe4e1; }
+  .banner { padding: 14px 16px; display: flex; gap: 12px; align-items: flex-start; margin-bottom: 18px; border: 1px solid; }
+  .banner.ok { background: #f4f6f3; border-color: #cdd5cd; }
+  .banner.warn { background: #fbf3e3; border-color: #d9a86b; }
+  .banner.err { background: #fbe4e1; border-color: #d99a93; }
+  .banner .dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; flex-shrink: 0; }
+  .banner.ok .dot { background: var(--ok); }
+  .banner.warn .dot { background: #c98a3a; }
+  .banner.err .dot { background: var(--warn); }
+  .banner ul { font-size: 12px; margin-top: 6px; padding-left: 18px; color: var(--warn); font-family: ui-monospace, monospace; }
+  .footnote { font-size: 11px; color: #8a8f87; margin-top: 32px; text-align: center; padding: 16px 0; border-top: 1px solid var(--line); }
+  .progress { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: #fff; border: 1px solid var(--line); margin-bottom: 18px; }
+  .progress .bar { flex: 1; height: 6px; background: #eef0eb; overflow: hidden; }
+  .progress .bar > div { height: 100%; background: var(--accent); transition: width .2s; }
+  .progress .label { font-size: 12px; color: var(--muted); font-family: ui-monospace, monospace; }
+  .hidden { display: none !important; }
+  .pill { display:inline-block; padding: 2px 8px; font-size: 11px; border-radius: 99px; font-family: ui-monospace, monospace; }
+  .pill.credit { background: #e7f2eb; color: var(--ok); }
+  .pill.debit  { background: #f8e7e4; color: var(--warn); }
+  .pill.check  { background: #ebebf2; color: #4a4b6b; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Statement Studio <span style="font-size:14px;color:var(--muted);font-weight:400;">· Offline Edition</span></h1>
+  <div class="sub">Drag PDF bank statements → get QBO + CSV per file. 100% in your browser — no server, no upload.</div>
+
+  <label class="drop panel" id="drop">
+    <input id="file-input" type="file" accept="application/pdf,.pdf" multiple="">
+    <h2>Drop PDF statements here, or click to browse</h2>
+    <p>Multiple files supported · Text-based PDFs only (for scanned PDFs use the Docker version)</p>
+  </label>
+
+  <div id="progress-area" class="hidden"></div>
+
+  <div id="tabs" class="tabs hidden"></div>
+  <div id="file-view" class="hidden"></div>
+
+  <div class="footnote">
+    Built on <code>pdf.js</code> + ported column-aware parser + JSZip. Drop this HTML on a USB stick and run it on any computer — no install needed after first load (libraries cache offline).
+  </div>
+</div>
+
+<script type="module">
+import * as pdfjsLib from "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/pdf.min.mjs";
+pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/pdf.worker.min.mjs";
+
+// ====================== Constants ======================
+const BANK_KEYWORDS = [
+  "Capital One", "Amboy Bank", "Amboy", "Chase", "JPMorgan",
+  "Bank of America", "Wells Fargo", "Citibank", "Citi",
+  "U.S. Bank", "US Bank", "USAA", "PNC Bank", "PNC", "TD Bank",
+  "HSBC", "Fifth Third", "Truist", "BB&T", "SunTrust", "Ally Bank",
+  "Regions", "KeyBank", "Key Bank", "M&T Bank", "Huntington",
+  "Navy Federal", "American Express", "Discover", "Goldman Sachs",
+  "Santander", "Silicon Valley Bank", "SVB", "First Republic", "Charles Schwab",
+];
+const COMPACT_MAP = [
+  [/\btdbank\b/, "TD Bank"], [/\bbankofamerica\b/, "Bank of America"],
+  [/\bwellsfargo\b/, "Wells Fargo"], [/\busbank\b/, "U.S. Bank"],
+  [/\bcapitalone\b/, "Capital One"], [/\bjpmorgan\b/, "JPMorgan"],
+  [/\bchasebank\b/, "Chase"], [/\bamboybank\b/, "Amboy Bank"],
+];
+const DEFAULT_ROUTINGS = {
+  "Chase":"021000021","JPMorgan":"021000021","Bank of America":"026009593",
+  "Wells Fargo":"121000248","Citibank":"021000089","Citi":"021000089",
+  "U.S. Bank":"123000220","US Bank":"123000220","Capital One":"065000090",
+  "Amboy Bank":"021207561","Amboy":"021207561","TD Bank":"031101266",
+  "PNC Bank":"043000096","PNC":"043000096","HSBC":"022000020",
+  "M&T Bank":"022000046","Truist":"053101121","KeyBank":"021300077",
+  "Huntington":"044000024","Discover":"031176110","American Express":"124085066",
+};
+const MONTHS = { jan:1, feb:2, mar:3, apr:4, may:5, jun:6, jul:7, aug:8, sep:9, sept:9, oct:10, nov:11, dec:12,
+                 january:1, february:2, march:3, april:4, june:6, july:7, august:8, september:9, october:10, november:11, december:12 };
+
+// ====================== Helpers ======================
+const $ = (id) => document.getElementById(id);
+const escHtml = (s) => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const fmt = (n) => n == null || isNaN(n) ? "—" : "$" + Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const pad2 = (n) => String(n).padStart(2, "0");
+const cleanName = (s) => s.replace(/\.[^/.]+$/, "").replace(/[^a-zA-Z0-9._-]+/g, "_").slice(0, 80);
+
+function toYYYYMMDD(s, yearHint) {
+  if (!s) return null;
+  const t = String(s).trim();
+  // YYYY-MM-DD or YYYY/MM/DD
+  let m = t.match(/^(\d{4})[/\-](\d{1,2})[/\-](\d{1,2})$/);
+  if (m) return m[1] + pad2(m[2]) + pad2(m[3]);
+  // MM/DD/YYYY or MM-DD-YYYY
+  m = t.match(/^(\d{1,2})[/\-](\d{1,2})[/\-](\d{2,4})$/);
+  if (m) {
+    let y = +m[3]; if (y < 100) y += y < 50 ? 2000 : 1900;
+    return y.toString() + pad2(m[1]) + pad2(m[2]);
+  }
+  // MM/DD with year hint
+  m = t.match(/^(\d{1,2})[/\-](\d{1,2})$/);
+  if (m && yearHint) return yearHint.toString() + pad2(m[1]) + pad2(m[2]);
+  // 1 Jan 2025
+  m = t.match(/^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/);
+  if (m && MONTHS[m[2].toLowerCase()]) return m[3] + pad2(MONTHS[m[2].toLowerCase()]) + pad2(m[1]);
+  return null;
+}
+
+function parseAmount(s) {
+  if (!s) return null;
+  let t = String(s).replace(/[$£€¥\s]/g, "");
+  let neg = false;
+  if (t.startsWith("(") && t.endsWith(")")) { neg = true; t = t.slice(1, -1); }
+  if (t.startsWith("-")) { neg = true; t = t.slice(1); }
+  t = t.replace(/,/g, "");
+  if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
+  const v = parseFloat(t);
+  return isNaN(v) ? null : (neg ? -v : v);
+}
+
+// ====================== PDF text extraction ======================
+async function extractPdfData(arrayBuffer) {
+  const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+  const pages = [];
+  let allText = "";
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const content = await page.getTextContent();
+    // items have transform[4]=x, transform[5]=y, str
+    const items = content.items.map((it) => ({
+      text: it.str,
+      x: it.transform[4],
+      y: it.transform[5],
+      w: it.width || 0,
+    })).filter(it => it.text && it.text.trim());
+    pages.push(items);
+    // Group items into lines by y
+    const lineMap = new Map();
+    for (const it of items) {
+      const key = Math.round(it.y / 2) * 2;
+      if (!lineMap.has(key)) lineMap.set(key, []);
+      lineMap.get(key).push(it);
+    }
+    const sortedYs = [...lineMap.keys()].sort((a,b) => b - a); // top to bottom
+    const lines = sortedYs.map(y => {
+      return lineMap.get(y).sort((a,b) => a.x - b.x).map(it => it.text).join(" ").trim();
+    }).filter(Boolean);
+    allText += lines.join("\n") + "\n";
+  }
+  return { pages, text: allText };
+}
+
+// ====================== Bank / metadata detection ======================
+function detectBank(text) {
+  const low = text.toLowerCase();
+  if (/\bm\s*&\s*t(\s*bank)?\b/i.test(text) || low.includes("m&t tailored") || low.includes("manufacturers and traders")) return "M&T Bank";
+  if (/\bamboy\s+bank\b/i.test(text)) return "Amboy Bank";
+  for (const [pat, name] of COMPACT_MAP) if (pat.test(low)) return name;
+  const first = text.split("\n").slice(0, 60).join("\n");
+  for (const name of BANK_KEYWORDS) {
+    const re = new RegExp("\\b" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i");
+    if (re.test(first)) return name;
+  }
+  for (const name of BANK_KEYWORDS) {
+    const re = new RegExp("\\b" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i");
+    if (re.test(text)) return name;
+  }
+  return "";
+}
+
+function detectRouting(text, bankName) {
+  const m = text.match(/routing\s*(?:number|#|no\.?|aba|transit)?\s*[:\-]?\s*(\d{9})(?!\d)/i);
+  if (m) return m[1];
+  if (bankName) {
+    for (const k of Object.keys(DEFAULT_ROUTINGS)) {
+      if (bankName.toLowerCase().includes(k.toLowerCase())) return DEFAULT_ROUTINGS[k];
+    }
+  }
+  return "";
+}
+
+function detectAccount(text) {
+  const patterns = [
+    /account\s*(?:number|#|no\.?)\s*[:\-]?\s*([X*x\d\- ]{6,20}\d{2,})/i,
+    /(?:account|acct)\s+ending\s+in\s+(\d{3,6})/i,
+    /\b(?:x{4,}\s*)+(\d{4,6})\b/,
+  ];
+  for (const p of patterns) {
+    const m = text.match(p);
+    if (m) return m[1].replace(/\s+/g, "");
+  }
+  return "";
+}
+
+function detectPeriod(text) {
+  // "for the period 01-31-2026 to 02-27-2026"
+  let m = text.match(/period\s+(?:from\s+)?(\d{1,2}[\-/]\d{1,2}[\-/]\d{2,4})\s+(?:to|through|-|–)\s+(\d{1,2}[\-/]\d{1,2}[\-/]\d{2,4})/i);
+  if (m) return [toYYYYMMDD(m[1]), toYYYYMMDD(m[2])];
+  // "July 1 - July 31, 2025"
+  m = text.match(/([A-Za-z]+\s+\d{1,2})\s*[\-–]\s*([A-Za-z]+\s+\d{1,2},?\s+\d{4})/);
+  if (m) {
+    const end = m[2].match(/([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})/);
+    const start = m[1].match(/([A-Za-z]+)\s+(\d{1,2})/);
+    if (end && start) {
+      const ey = end[3], em = MONTHS[end[1].toLowerCase()], ed = end[2];
+      const sm = MONTHS[start[1].toLowerCase()], sd = start[2];
+      const sy = (sm > em) ? (+ey - 1).toString() : ey;
+      return [sy + pad2(sm) + pad2(sd), ey + pad2(em) + pad2(ed)];
+    }
+  }
+  return ["", ""];
+}
+
+function detectEndingBalance(text) {
+  for (const p of [
+    /ending\s+balance\s+(?:on\s+[\d/\-]+\s+)?\$?\s*\(?-?([\d,]+\.\d{2})\)?/i,
+    /new\s+balance(?:\s+total)?\s*[:\-]?\s*\$?\s*\(?-?([\d,]+\.\d{2})\)?/i,
+    /closing\s+balance\s*[:\-]?\s*\$?\s*\(?-?([\d,]+\.\d{2})\)?/i,
+  ]) {
+    const m = text.match(p);
+    if (m) return parseAmount(m[1]);
+  }
+  return null;
+}
+
+function detectSummaryTotals(text) {
+  const out = { credits_total: null, debits_total: null, beginning_balance: null, ending_balance: null };
+  // Grand-total ("TOTAL DEPOSITS") for multi-account
+  for (const line of text.split("\n")) {
+    if (/\btotal\s+deposits?\b/i.test(line)) {
+      const amts = (line.match(/\$?\s*\(?-?[\d,]+\.\d{1,2}\)?/g) || [])
+        .map(parseAmount).filter(v => v != null);
+      if (amts.length >= 4) {
+        out.beginning_balance = amts[0]; out.credits_total = Math.abs(amts[1]);
+        out.debits_total = Math.abs(amts[2]); out.ending_balance = amts[3];
+      } else if (amts.length >= 3) {
+        out.beginning_balance = amts[0]; out.credits_total = Math.abs(amts[1]);
+        out.debits_total = Math.abs(amts[2]);
+      } else if (amts.length >= 2) out.credits_total = Math.abs(amts[1]);
+      break;
+    }
+  }
+  if (out.credits_total == null) {
+    for (const p of [
+      /deposits?\s*(?:and\s*other\s*)?credits?\s*(?:\(\+\))?\s*[:\-]?\s*\$?\s*\(?-?([\d,]+\.\d{2})\)?/i,
+      /\d+\s*deposits?\/credits?\s*\$?\s*\(?-?([\d,]+\.\d{2})\)?/i,
+      /total\s+credits?\s*[:\-]?\s*\$?\s*\(?-?([\d,]+\.\d{2})\)?/i,
+    ]) {
+      const m = text.match(p);
+      if (m) { out.credits_total = Math.abs(parseAmount(m[1])); break; }
+    }
+  }
+  if (out.debits_total == null) {
+    for (const p of [
+      /withdrawals?,?\s*checks?\s*and\s*other\s*debits?\s*\(?\-?\)?\s*[:\-]?\s*\$?\s*\(?-?([\d,]+\.\d{2})\)?/i,
+      /checks?\/debits?\s*\(?\$?\s*([\d,]+\.\d{2})\)?/i,
+      /total\s+(?:withdrawals?|debits?)\s*[:\-]?\s*\$?\s*\(?-?([\d,]+\.\d{2})\)?/i,
+    ]) {
+      const m = text.match(p);
+      if (m) { out.debits_total = Math.abs(parseAmount(m[1])); break; }
+    }
+    const feeM = text.match(/service\s+charges?\s*\(?\$?\s*([\d,]+\.\d{2})\)?/i);
+    if (feeM && out.debits_total != null) {
+      out.debits_total = Math.round((out.debits_total + Math.abs(parseAmount(feeM[1]))) * 100) / 100;
+    }
+  }
+  if (out.beginning_balance == null) {
+    const m = text.match(/(?:previous|beginning|opening)\s+balance(?:\s+on\s+[\d/\-]+)?\s*[:\-]?\s*\$?\s*\(?-?([\d,]+\.\d{2})\)?/i);
+    if (m) out.beginning_balance = parseAmount(m[1]);
+  }
+  if (out.ending_balance == null) out.ending_balance = detectEndingBalance(text);
+  return out;
+}
+
+// ====================== Column-aware parser ======================
+function detectColumns(pageItems) {
+  const credit_xs = [], debit_xs = [], balance_xs = [];
+  // Group by y row
+  const lines = new Map();
+  for (const it of pageItems) {
+    const key = Math.round(it.y / 3) * 3;
+    if (!lines.has(key)) lines.set(key, []);
+    lines.get(key).push(it);
+  }
+  for (const [y, items] of lines) {
+    const ws = items.sort((a,b) => a.x - b.x);
+    const lineText = ws.map(w => w.text).join(" ").toLowerCase();
+    const hasCredit = /\b(credits?|deposits?|additions?)\b/.test(lineText);
+    const hasDebit  = /\b(debits?|withdrawals?|withdrawn|subtractions?)\b/.test(lineText);
+    if (!(hasCredit && hasDebit)) continue;
+    for (const w of ws) {
+      const raw = w.text.toLowerCase().trim();
+      const tokens = raw.split(/[/&,()]+/);
+      const tMain = raw.replace(/^[()&,/.:;+\-\s]+|[()&,/.:;+\-\s]+$/g, "");
+      const cx = w.x + (w.w || 0) / 2;
+      const all = new Set([...tokens, tMain]);
+      const creditKW = new Set(["credits","credit","deposits","deposit","additions","addition"]);
+      const debitKW  = new Set(["debits","debit","withdrawals","withdrawal","withdrawn","subtractions","subtraction","checks"]);
+      if ([...all].some(t => creditKW.has(t))) credit_xs.push(cx);
+      if ([...all].some(t => debitKW.has(t))) debit_xs.push(cx);
+      if (tMain === "balance" || tMain.startsWith("daily")) balance_xs.push(cx);
+    }
+  }
+  return { credit_xs, debit_xs, balance_xs };
+}
+
+function classifyAmount(x, credit_xs, debit_xs, balance_xs) {
+  const dist = (xs) => xs.length ? Math.min(...xs.map(v => Math.abs(v - x))) : Infinity;
+  const dc = dist(credit_xs), dd = dist(debit_xs), db = dist(balance_xs);
+  const m = Math.min(dc, dd, db);
+  if (m === Infinity || m > 60) return null;
+  if (m === dc) return "credit";
+  if (m === dd) return "debit";
+  return "balance";
+}
+
+const MONEY_RE = /^\$?\(?-?\$?\d{1,3}(,\d{3})*(\.\d{2})?\)?$|^\$?\(?-?\$?\d+\.\d{2}\)?$/;
+const CHECK_RE = /\bcheck\s*#?\s*(\d{2,6})\b/i;
+
+function parseUniversal(pages, yearHint) {
+  let creditXs = [], debitXs = [], balanceXs = [];
+  for (const pg of pages) {
+    const c = detectColumns(pg);
+    if (c.credit_xs.length && c.debit_xs.length) {
+      creditXs = c.credit_xs.length ? [c.credit_xs.reduce((a,b)=>a+b,0)/c.credit_xs.length] : creditXs;
+      debitXs  = c.debit_xs.length  ? [c.debit_xs.reduce((a,b)=>a+b,0)/c.debit_xs.length]   : debitXs;
+      balanceXs = c.balance_xs.length ? [c.balance_xs.reduce((a,b)=>a+b,0)/c.balance_xs.length] : balanceXs;
+      break;
+    }
+  }
+  if (!creditXs.length || !debitXs.length) return { ok: false, transactions: [] };
+
+  const transactions = [];
+  for (const pg of pages) {
+    const rows = new Map();
+    for (const it of pg) {
+      const key = Math.round(it.y / 3) * 3;
+      if (!rows.has(key)) rows.set(key, []);
+      rows.get(key).push(it);
+    }
+    const sortedYs = [...rows.keys()].sort((a,b) => b - a);
+    let lastTxnY = null;
+    for (const y of sortedYs) {
+      const wlist = rows.get(y).sort((a,b) => a.x - b.x);
+      const first = wlist[0]?.text;
+      const date_s = toYYYYMMDD(first, yearHint);
+      if (!date_s) {
+        // Continuation: append to previous txn if close
+        if (lastTxnY != null && transactions.length && (lastTxnY - y) <= 18) {
+          const contText = wlist.map(w => w.text).join(" ").trim();
+          const low = contText.toLowerCase();
+          if (/deposits\/credits|withdrawals\/debits|deposits and other credits|withdrawals and other debits|checks paid|account summary|daily balance/.test(low)) {
+            lastTxnY = null; continue;
+          }
+          if (!wlist.some(w => MONEY_RE.test(w.text))) {
+            transactions[transactions.length-1].description = (transactions[transactions.length-1].description + " " + contText).slice(0,480).trim();
+            lastTxnY = y;
+          }
+        }
+        continue;
+      }
+      const amounts = [];
+      const descParts = [];
+      for (const w of wlist.slice(1)) {
+        if (MONEY_RE.test(w.text)) {
+          const v = parseAmount(w.text);
+          if (v != null) { amounts.push({ x: w.x + (w.w||0)/2, v }); continue; }
+        }
+        descParts.push(w.text);
+      }
+      if (!amounts.length) continue;
+      let description = descParts.join(" ").trim();
+      const lowD = description.toLowerCase();
+      if (/beginning balance|ending balance|total|subtotal|balance forward/.test(lowD)) { lastTxnY = null; continue; }
+      let creditAmt = null, debitAmt = null;
+      for (const a of amounts) {
+        const cls = classifyAmount(a.x, creditXs, debitXs, balanceXs);
+        if (cls === "credit" && creditAmt == null) creditAmt = a.v;
+        else if (cls === "debit" && debitAmt == null) debitAmt = a.v;
+      }
+      let amount = null, ttype = "DEBIT";
+      if (creditAmt != null && debitAmt == null) { amount = Math.abs(creditAmt); ttype = "CREDIT"; }
+      else if (debitAmt != null && creditAmt == null) { amount = -Math.abs(debitAmt); ttype = "DEBIT"; }
+      else if (creditAmt != null && debitAmt != null) { amount = Math.abs(creditAmt); ttype = "CREDIT"; }
+      else {
+        const nonbal = amounts.filter(a => classifyAmount(a.x, creditXs, debitXs, balanceXs) !== "balance");
+        if (!nonbal.length) { lastTxnY = null; continue; }
+        amount = -Math.abs(nonbal.reduce((m,a) => Math.abs(a.v) > Math.abs(m.v) ? a : m).v);
+        ttype = "DEBIT";
+      }
+      const mCheck = description.match(CHECK_RE);
+      if (mCheck) {
+        ttype = "CHECK";
+        description = ("CHECK #" + mCheck[1] + " " + description.replace(CHECK_RE, "").trim()).trim();
+      }
+      transactions.push({ date: date_s, description: description.slice(0, 480), amount: Math.round(amount * 100) / 100, type: ttype });
+      lastTxnY = y;
+    }
+  }
+  return { ok: transactions.length > 0, transactions };
+}
+
+// ====================== Legacy line-based parser (fallback) ======================
+function parseLegacy(text, yearHint) {
+  const txns = [];
+  const lines = text.split("\n");
+  let lastIdx = -1;
+  for (const line of lines) {
+    const dateMatch = line.match(/^\s*(\d{1,2}[/\-]\d{1,2}(?:[/\-]\d{2,4})?)\b/);
+    if (!dateMatch) {
+      // continuation
+      if (lastIdx >= 0 && line.trim() && !/\$|\d+\.\d{2}/.test(line)) {
+        const low = line.toLowerCase();
+        if (!/balance|total|subtotal|account summary/.test(low)) {
+          txns[lastIdx].description = (txns[lastIdx].description + " " + line.trim()).slice(0,480);
+        }
+      }
+      continue;
+    }
+    const d = toYYYYMMDD(dateMatch[1], yearHint);
+    if (!d) continue;
+    const rest = line.slice(dateMatch[0].length).trim();
+    const amts = (rest.match(/\(?-?\$?[\d,]+\.\d{2}\)?/g) || []).map(parseAmount).filter(v => v != null);
+    if (!amts.length) continue;
+    const desc = rest.replace(/\(?-?\$?[\d,]+\.\d{2}\)?/g, " ").replace(/\s+/g, " ").trim();
+    const lowD = desc.toLowerCase();
+    if (/beginning balance|ending balance|total|subtotal|balance forward|account summary/.test(lowD)) continue;
+    // assume LAST amount is balance, previous is transaction (most banks)
+    const txnAmt = amts.length >= 2 ? amts[amts.length - 2] : amts[0];
+    if (!txnAmt) continue;
+    let ttype = txnAmt > 0 ? "CREDIT" : "DEBIT";
+    let signed = txnAmt;
+    const mCheck = desc.match(CHECK_RE);
+    let finalDesc = desc;
+    if (mCheck) {
+      ttype = "CHECK";
+      finalDesc = ("CHECK #" + mCheck[1] + " " + desc.replace(CHECK_RE, "").trim()).trim();
+      signed = -Math.abs(txnAmt);
+    }
+    txns.push({ date: d, description: finalDesc.slice(0,480), amount: Math.round(signed*100)/100, type: ttype });
+    lastIdx = txns.length - 1;
+  }
+  return { ok: txns.length > 0, transactions: txns };
+}
+
+// ====================== Validation ======================
+function validate(txns, summary) {
+  const parsed_credits = Math.round(txns.filter(t => t.amount > 0).reduce((s,t) => s + t.amount, 0) * 100) / 100;
+  const parsed_debits  = Math.round(txns.filter(t => t.amount < 0).reduce((s,t) => s + (-t.amount), 0) * 100) / 100;
+  const warnings = [];
+  const close = (a, b) => Math.abs(a - b) <= 0.05;
+  let credits_ok = true, debits_ok = true, balance_ok = true;
+  if (summary.credits_total != null) {
+    credits_ok = close(parsed_credits, summary.credits_total);
+    if (!credits_ok) warnings.push(`Credits total mismatch: parsed ${fmt(parsed_credits)} vs statement ${fmt(summary.credits_total)}`);
+  }
+  if (summary.debits_total != null) {
+    debits_ok = close(parsed_debits, summary.debits_total);
+    if (!debits_ok) warnings.push(`Debits total mismatch: parsed ${fmt(parsed_debits)} vs statement ${fmt(summary.debits_total)}`);
+  }
+  if (summary.beginning_balance != null && summary.ending_balance != null) {
+    const computed = Math.round((summary.beginning_balance + parsed_credits - parsed_debits) * 100) / 100;
+    if (!close(computed, summary.ending_balance)) {
+      balance_ok = false;
+      warnings.push(`Balance check: ${fmt(summary.beginning_balance)} + ${fmt(parsed_credits)} - ${fmt(parsed_debits)} = ${fmt(computed)}, expected ending ${fmt(summary.ending_balance)}`);
+    }
+  }
+  return { credits_ok, debits_ok, balance_ok, parsed_credits, parsed_debits, warnings, valid: credits_ok && debits_ok && balance_ok };
+}
+
+// ====================== OFX / QBO generation ======================
+function ofxDate(yyyymmdd) {
+  const s = (yyyymmdd || "").replace(/[^0-9]/g, "").slice(0,8);
+  return (s.length === 8 ? s : "20250101") + "120000";
+}
+function escXml(s) { return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+function buildQBO(metadata, transactions) {
+  const m = metadata;
+  const acctType = (m.account_type || "CHECKING").toUpperCase();
+  const isCC = acctType === "CREDITCARD";
+  const acctId = m.account_number || "000000000000";
+  const bankId = m.routing_number || "999999999";
+  const start = ofxDate(m.start_date || transactions[0]?.date || "20250101");
+  const end = ofxDate(m.end_date || transactions[transactions.length-1]?.date || "20250131");
+  const now = new Date();
+  const nowStr = now.getFullYear() + pad2(now.getMonth()+1) + pad2(now.getDate()) + pad2(now.getHours()) + pad2(now.getMinutes()) + pad2(now.getSeconds());
+  const txnLines = transactions.map((t, i) => {
+    const ty = (t.type || "").toUpperCase();
+    const trnType = ty === "CHECK" ? "CHECK" : (t.amount > 0 ? "CREDIT" : "DEBIT");
+    const fitid = String(acctId).slice(-8) + ofxDate(t.date).slice(0,8) + String(i+1).padStart(4,"0");
+    return `<STMTTRN>
+<TRNTYPE>${trnType}
+<DTPOSTED>${ofxDate(t.date)}
+<TRNAMT>${Number(t.amount).toFixed(2)}
+<FITID>${fitid}
+<NAME>${escXml((t.description || "").slice(0,32))}
+<MEMO>${escXml(t.description || "")}
+</STMTTRN>`;
+  }).join("\n");
+  const acctBlock = isCC
+    ? `<CCACCTFROM>\n<ACCTID>${acctId}\n</CCACCTFROM>`
+    : `<BANKACCTFROM>\n<BANKID>${bankId}\n<ACCTID>${acctId}\n<ACCTTYPE>${acctType}\n</BANKACCTFROM>`;
+  const stmtTag = isCC ? "CCSTMTRS" : "STMTRS";
+  const msgWrap = isCC ? "CREDITCARDMSGSRSV1" : "BANKMSGSRSV1";
+  const trnsTag = isCC ? "CCSTMTTRNRS" : "STMTTRNRS";
+  const ledgerBal = Number(m.ending_balance || 0).toFixed(2);
+  return `OFXHEADER:100
+DATA:OFXSGML
+VERSION:102
+SECURITY:NONE
+ENCODING:USASCII
+CHARSET:1252
+COMPRESSION:NONE
+OLDFILEUID:NONE
+NEWFILEUID:NONE
+
+<OFX>
+<SIGNONMSGSRSV1>
+<SONRS>
+<STATUS><CODE>0<SEVERITY>INFO</STATUS>
+<DTSERVER>${nowStr}
+<LANGUAGE>ENG
+</SONRS>
+</SIGNONMSGSRSV1>
+<${msgWrap}>
+<${trnsTag}>
+<TRNUID>1
+<STATUS><CODE>0<SEVERITY>INFO</STATUS>
+<${stmtTag}>
+<CURDEF>USD
+${acctBlock}
+<BANKTRANLIST>
+<DTSTART>${start}
+<DTEND>${end}
+${txnLines}
+</BANKTRANLIST>
+<LEDGERBAL>
+<BALAMT>${ledgerBal}
+<DTASOF>${end}
+</LEDGERBAL>
+</${stmtTag}>
+</${trnsTag}>
+</${msgWrap}>
+</OFX>`;
+}
+
+function buildCSV(transactions) {
+  const head = "Date,Type,Description,Amount\n";
+  const rows = transactions.map(t =>
+    [t.date, t.type, '"' + (t.description || "").replace(/"/g, '""') + '"', t.amount].join(",")
+  ).join("\n");
+  return head + rows;
+}
+
+function downloadBlob(content, name, mime) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+// ====================== State + UI ======================
+const state = { files: [], activeIdx: 0 };
+
+async function processPdf(file) {
+  const buf = await file.arrayBuffer();
+  const { pages, text } = await extractPdfData(buf);
+  const bank = detectBank(text);
+  const [startD, endD] = detectPeriod(text);
+  const yearHint = (endD || startD || "").slice(0,4) || new Date().getFullYear().toString();
+  const yearInt = parseInt(yearHint);
+  const summary = detectSummaryTotals(text);
+
+  let parser_used = "none";
+  let candidates = [];
+  const u = parseUniversal(pages, yearInt);
+  if (u.ok) candidates.push(["universal", u.transactions]);
+  const l = parseLegacy(text, yearInt);
+  if (l.ok) candidates.push(["legacy", l.transactions]);
+
+  let txns = [], validation = null;
+  if (candidates.length) {
+    // Pick the candidate whose validation is best
+    const scored = candidates.map(([n,t]) => {
+      const v = validate(t, summary);
+      const flags = (v.credits_ok?1:0)+(v.debits_ok?1:0)+(v.balance_ok?1:0);
+      return { n, t, v, score: [v.valid?1:0, flags, t.length] };
+    });
+    scored.sort((a,b) => {
+      for (let i = 0; i < 3; i++) if (a.score[i] !== b.score[i]) return b.score[i] - a.score[i];
+      return 0;
+    });
+    parser_used = scored[0].n;
+    txns = scored[0].t;
+    validation = scored[0].v;
+  } else {
+    validation = validate([], summary);
+  }
+
+  return {
+    name: cleanName(file.name),
+    metadata: {
+      bank_name: bank,
+      routing_number: detectRouting(text, bank),
+      account_number: detectAccount(text),
+      account_type: "CHECKING",
+      company_name: "",
+      start_date: startD,
+      end_date: endD,
+      ending_balance: summary.ending_balance || 0,
+    },
+    transactions: txns,
+    parser_used,
+    summary_totals: summary,
+    validation,
+    raw_text: text.slice(0, 4000),
+    error: txns.length ? null : "No transactions extracted — try the Docker version for scanned/unusual layouts",
+  };
+}
+
+async function onFiles(fileList) {
+  const pdfs = [...fileList].filter(f => /\.pdf$/i.test(f.name));
+  if (!pdfs.length) { alert("Please drop one or more PDF files."); return; }
+  $("progress-area").classList.remove("hidden");
+  $("progress-area").innerHTML = "";
+  state.files = []; state.activeIdx = 0;
+  for (let i = 0; i < pdfs.length; i++) {
+    const div = document.createElement("div");
+    div.className = "progress";
+    div.innerHTML = `<div class="label">${escHtml(pdfs[i].name)}</div><div class="bar"><div style="width:0%"></div></div><div class="label" id="pct-${i}">0%</div>`;
+    $("progress-area").appendChild(div);
+  }
+  for (let i = 0; i < pdfs.length; i++) {
+    try {
+      const result = await processPdf(pdfs[i]);
+      state.files.push(result);
+      $(`pct-${i}`).textContent = "done";
+      $("progress-area").children[i].querySelector(".bar > div").style.width = "100%";
+    } catch (e) {
+      console.error(e);
+      state.files.push({ name: cleanName(pdfs[i].name), error: e.message, transactions: [], metadata: {} });
+      $(`pct-${i}`).textContent = "error";
+    }
+  }
+  setTimeout(() => $("progress-area").classList.add("hidden"), 1500);
+  renderTabs();
+  renderFileView();
+}
+
+function renderTabs() {
+  const tabs = $("tabs");
+  tabs.classList.remove("hidden");
+  tabs.innerHTML = "";
+  state.files.forEach((f, i) => {
+    const t = document.createElement("button");
+    t.className = "tab" + (i === state.activeIdx ? " active" : "");
+    const status = f.error ? `<span class="err">⚠</span>` : (f.validation?.valid ? `<span class="ok">●</span>` : `<span style="color:#c98a3a">●</span>`);
+    t.innerHTML = `${status} ${escHtml(f.name)} <span style="color:var(--muted)">(${f.transactions?.length || 0})</span>`;
+    t.onclick = () => { state.activeIdx = i; renderTabs(); renderFileView(); };
+    tabs.appendChild(t);
+  });
+  // bulk toolbar
+  if (state.files.length > 1) {
+    const bulk = document.createElement("button");
+    bulk.className = "tab";
+    bulk.style.marginLeft = "auto";
+    bulk.innerHTML = "📦 Download all as ZIP";
+    bulk.onclick = downloadAllZip;
+    tabs.appendChild(bulk);
+  }
+}
+
+function renderFileView() {
+  const f = state.files[state.activeIdx];
+  if (!f) return;
+  const view = $("file-view");
+  view.classList.remove("hidden");
+
+  if (f.error && !f.transactions?.length) {
+    view.innerHTML = `<div class="banner err"><div class="dot"></div><div><strong>${escHtml(f.name)}</strong><br><span style="font-size:12px">${escHtml(f.error)}</span></div></div>`;
+    return;
+  }
+
+  const v = f.validation || {};
+  const s = f.summary_totals || {};
+  const bannerCls = v.valid ? "ok" : "warn";
+
+  view.innerHTML = `
+    <div class="banner ${bannerCls}">
+      <div class="dot"></div>
+      <div style="flex:1;">
+        <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);margin-bottom:4px;">
+          ${v.valid ? "Totals validated" : "Statement totals mismatch"} · parser: ${escHtml(f.parser_used)}
+        </div>
+        <div style="font-family:ui-monospace,monospace;font-size:12px;">
+          Statement: credits ${fmt(s.credits_total)} · debits ${fmt(s.debits_total)} · ending ${fmt(s.ending_balance)}<br>
+          Parsed:    credits ${fmt(v.parsed_credits)} · debits ${fmt(v.parsed_debits)}
+        </div>
+        ${(v.warnings||[]).length ? `<ul>${v.warnings.map(w => `<li>${escHtml(w)}</li>`).join("")}</ul>` : ""}
+      </div>
+    </div>
+
+    <div class="panel">
+      <label style="display:block;margin-bottom:12px;">Account &amp; metadata</label>
+      <div class="row">
+        <div class="field"><label>Bank name</label><input id="m-bank" value="${escHtml(f.metadata.bank_name)}"></div>
+        <div class="field"><label>Account number</label><input id="m-acct" value="${escHtml(f.metadata.account_number)}"></div>
+        <div class="field"><label>Account type</label>
+          <select id="m-type">
+            ${["CHECKING","SAVINGS","CREDITCARD","MONEYMRKT","LINEOFCREDIT"].map(o =>
+              `<option ${(f.metadata.account_type||"CHECKING")===o ? "selected" : ""}>${o}</option>`).join("")}
+          </select>
+        </div>
+        <div class="field"><label>Routing number</label><input id="m-routing" value="${escHtml(f.metadata.routing_number)}"></div>
+        <div class="field"><label>Start (YYYYMMDD)</label><input id="m-start" value="${escHtml(f.metadata.start_date)}"></div>
+        <div class="field"><label>End (YYYYMMDD)</label><input id="m-end" value="${escHtml(f.metadata.end_date)}"></div>
+        <div class="field"><label>Ending balance</label><input id="m-bal" type="number" step="0.01" value="${f.metadata.ending_balance || 0}"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="stat">
+        <div><span>Total transactions</span><span id="s-count">0</span></div>
+        <div><span>Credits</span><span id="s-credit" class="credit">$0.00</span></div>
+        <div><span>Debits</span><span id="s-debit" class="debit">$0.00</span></div>
+        <div><span>Net</span><span id="s-net">$0.00</span></div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <button class="btn ghost" id="btn-add">+ Add row</button>
+      <button class="btn" id="btn-qbo">⬇ Download .qbo</button>
+      <button class="btn ghost" id="btn-csv">⬇ Download .csv</button>
+      <span class="tag" id="parser-tag">parser: ${escHtml(f.parser_used)}</span>
+    </div>
+
+    <table>
+      <thead><tr>
+        <th style="width:110px;">Date</th><th style="width:110px;">Type</th>
+        <th>Description</th>
+        <th style="width:140px;text-align:right;">Amount</th>
+        <th style="width:40px;"></th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  `;
+
+  // Wire metadata edits
+  const metaMap = { "m-bank":"bank_name", "m-acct":"account_number", "m-type":"account_type",
+                    "m-routing":"routing_number", "m-start":"start_date", "m-end":"end_date", "m-bal":"ending_balance" };
+  for (const [id, k] of Object.entries(metaMap)) {
+    const el = $(id);
+    if (!el) continue;
+    el.addEventListener("input", e => {
+      f.metadata[k] = k === "ending_balance" ? (parseFloat(e.target.value) || 0) : e.target.value;
+    });
+  }
+  $("btn-add").onclick = () => {
+    f.transactions.push({ date: f.metadata.end_date || "", description: "", amount: 0, type: "CREDIT" });
+    renderRows(f); recalcStats(f);
+  };
+  $("btn-qbo").onclick = () => {
+    downloadBlob(buildQBO(f.metadata, f.transactions), f.name + ".qbo", "application/vnd.intu.qbo");
+  };
+  $("btn-csv").onclick = () => {
+    downloadBlob(buildCSV(f.transactions), f.name + ".csv", "text/csv");
+  };
+  renderRows(f); recalcStats(f);
+}
+
+function renderRows(f) {
+  const tb = $("rows");
+  tb.innerHTML = "";
+  f.transactions.forEach((t, i) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><input value="${escHtml(t.date)}" data-i="${i}" data-k="date"></td>
+      <td><select data-i="${i}" data-k="type">
+        ${["CREDIT","DEBIT","CHECK"].map(o => `<option ${t.type===o?"selected":""}>${o}</option>`).join("")}
+      </select></td>
+      <td><input value="${escHtml(t.description)}" data-i="${i}" data-k="description"></td>
+      <td class="amount"><input type="number" step="0.01" value="${t.amount}" data-i="${i}" data-k="amount"></td>
+      <td><button class="delete-x" data-del="${i}" title="Delete">&times;</button></td>
+    `;
+    tb.appendChild(tr);
+  });
+  tb.querySelectorAll("input,select").forEach(el => {
+    el.addEventListener("input", e => {
+      const i = +e.target.dataset.i;
+      const k = e.target.dataset.k;
+      let val = e.target.value;
+      if (k === "amount") val = parseFloat(val) || 0;
+      f.transactions[i][k] = val;
+      recalcStats(f);
+    });
+  });
+  tb.querySelectorAll("button[data-del]").forEach(b => {
+    b.addEventListener("click", e => {
+      const i = +e.currentTarget.dataset.del;
+      f.transactions.splice(i, 1);
+      renderRows(f); recalcStats(f);
+    });
+  });
+}
+
+function recalcStats(f) {
+  let c = 0, d = 0;
+  for (const t of f.transactions) {
+    if (t.amount > 0) c += t.amount; else d += -t.amount;
+  }
+  $("s-count").textContent = f.transactions.length;
+  $("s-credit").textContent = fmt(c);
+  $("s-debit").textContent  = fmt(d);
+  $("s-net").textContent    = fmt(c - d);
+}
+
+async function downloadAllZip() {
+  if (!window.JSZip) { alert("ZIP library still loading — wait a few seconds and try again."); return; }
+  const zip = new JSZip();
+  for (const f of state.files) {
+    if (f.error && !f.transactions?.length) continue;
+    zip.file(f.name + ".qbo", buildQBO(f.metadata, f.transactions));
+    zip.file(f.name + ".csv", buildCSV(f.transactions));
+  }
+  const blob = await zip.generateAsync({ type: "blob" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "statements_" + new Date().toISOString().slice(0,10) + ".zip";
+  a.click();
+}
+
+// ====================== Wire drop zone ======================
+const drop = $("drop");
+const fi = $("file-input");
+fi.addEventListener("change", e => onFiles(e.target.files));
+drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", e => {
+  e.preventDefault(); drop.classList.remove("over");
+  onFiles(e.dataTransfer.files);
+});
+</script>
+<script defer="" src="./Statement Studio · Offline PDF → QBO_files/v833ccba57c9e4d2798f2e76cebdd09a11778172276447" integrity="sha512-57MDmcccJXYtNnH+ZiBwzC4jb2rvgVCEokYN+L/nLlmO8rfYT/gIpW2A569iJ/3b+0UEasghjuZH/ma3wIs/EQ==" data-cf-beacon="{&quot;version&quot;:&quot;2024.11.0&quot;,&quot;token&quot;:&quot;7f7b0fd8732c4326aae4b9d58d5c514a&quot;,&quot;server_timing&quot;:{&quot;name&quot;:{&quot;cfCacheStatus&quot;:true,&quot;cfEdge&quot;:true,&quot;cfExtPri&quot;:true,&quot;cfL4&quot;:true,&quot;cfOrigin&quot;:true,&quot;cfSpeedBrain&quot;:true},&quot;location_startswith&quot;:null}}" crossorigin="anonymous"></script>
+
+
+</body></html>
